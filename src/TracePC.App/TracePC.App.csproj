@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows10.0.19041.0</TargetFramework><TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion><UseWinUI>true</UseWinUI><WindowsPackageType>None</WindowsPackageType><WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained><RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers><Platforms>x64;ARM64</Platforms><PlatformTarget Condition="'$(Platform)'=='ARM64'">ARM64</PlatformTarget><PlatformTarget Condition="'$(Platform)'!='ARM64'">x64</PlatformTarget><ApplicationManifest>app.manifest</ApplicationManifest><RootNamespace>TracePC.App</RootNamespace></PropertyGroup>
+<ItemGroup><PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001"/><ProjectReference Include="../TracePC.Windows/TracePC.Windows.csproj"/></ItemGroup>
+</Project>

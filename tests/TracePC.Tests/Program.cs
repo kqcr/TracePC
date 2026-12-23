@@ -1,0 +1,26 @@
+using TracePC.Core;
+var now=DateTimeOffset.UtcNow;
+int count=0;
+void Check(bool valid,string label){if(!valid)throw new Exception("FAIL: "+label);Console.WriteLine("PASS: "+label);count++;}
+Snapshot Make(DateTimeOffset t,double? cpu=5,MemoryInfo? mem=null,IReadOnlyList<ProcessInfo>? procs=null,double? disk=null,double? gpu=null,double? thermal=null)=>new(t,cpu,mem,gpu,null,disk,null,null,thermal,procs??[],[]);
+var m=new MemoryInfo(1000,50,950,1000,100,30,null,null);
+Check(m.Used==950 && m.Percent==95,"Memory calculation");
+Check(new MemoryInfo(0,0,null,null,null,null,null,null).Percent==null,"Unknown total not zero percent");
+var busy=Enumerable.Range(0,4).Select(i=>Make(now.AddSeconds(i*5),95,m,disk:98,gpu:98)).ToArray();
+var findings=Diagnostics.Evaluate(busy[^1],busy);
+Check(findings.Any(x=>x.Title=="Sustained CPU utilization"),"Sustained CPU rule");
+Check(findings.Any(x=>x.Title=="Sustained disk activity"),"Disk rule");
+Check(findings.Any(x=>x.Title=="GPU heavily utilized"),"GPU rule");
+Check(findings.Any(x=>x.Title=="Commit limit pressure"),"Commit pressure");
+Check(findings.Any(x=>x.Title=="Low available physical memory"),"Available memory");
+Check(!Diagnostics.Evaluate(busy[0],[busy[0]]).Any(x=>x.Title=="Sustained CPU utilization"),"No one-sample sustained alert");
+var missing=Make(now,null);
+Check(Diagnostics.Evaluate(missing,[missing]).Single().Title=="No active threshold findings","Missing data not treated as zero or danger");
+var samples=Enumerable.Range(0,5).Select(i=>Make(now.AddSeconds(i*40),procs:[new(123,"private-process",1,100,100+i*50L*1024*1024,@"C:\Users\private-user\secret.exe","secret description",now.AddMinutes(-1))])).ToArray();
+Check(Diagnostics.Evaluate(samples[^1],samples).Any(x=>x.Title=="Potential sustained memory growth"),"Memory growth detection");
+var reused=samples.ToArray();reused[2]=reused[2] with {Processes=[reused[2].Processes[0] with {Started=now}]};
+Check(!Diagnostics.Evaluate(reused[^1],reused).Any(x=>x.Title=="Potential sustained memory growth"),"PID reuse does not trigger leak");
+var report=Reports.Create(samples[^1],[new("Info","Potential growth","private-process 123 <script>","Observe","Low")]);
+Check(!report.Json.Contains("private-process")&&!report.Json.Contains("private-user")&&!report.Json.Contains("secret.exe")&&!report.Html.Contains("<script>"),"Redacted report omits process identities and raw evidence");
+Check(Format.Percent(null)=="—"&&Format.Bytes((long?)null)=="Unavailable","Unknown metric presentation");
+Console.WriteLine($"{count} checks passed.");
